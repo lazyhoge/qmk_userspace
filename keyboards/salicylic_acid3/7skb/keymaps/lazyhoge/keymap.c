@@ -8,17 +8,13 @@
 //   num は数式と TeX の記号を左手に持つ（2026-11-04 から Cornix で使う形）。キーが1つ足りないので、
 //   左端の GUI を外し、GUI は num＋S・Navi＋L のコンボと右下の RGUI で打つ（2026-11-29 に変えた）
 // - 右下の Fn の位置を RGUI にし、アプリのレイヤーは Navi を押したまま Fn で出す
-// - Cornix の Bluetooth のレイヤー（Adjust）と ONISHI のレイヤーは持ってこない
+// - 大西配列（ONISHI）は Cornix と同じく Adjust から切り替える（2026-12-02 に足した。Cornix の c2e082e）。
+//   Adjust は num＋記号の親指で入り、U で大西、Y で QWERTY。電源を入れ直すと QWERTY に戻る
+// - Cornix の Adjust にある Bluetooth と出力先の切り替え（と、その末尾で送る英数）は持ってこない。
+//   7sKB は有線で、切り替える先が無い
 #include QMK_KEYBOARD_H
 
-enum layers {
-    BASE = 0, // Cornix の QWERTY
-    NUM,      // Cornix の num（2）
-    SYM,      // Cornix の Symbol_layer（3）
-    NAVI,     // Cornix の Navi_layer（4）
-    MOVE,     // Cornix の MOVE（5）
-    APPS,     // Cornix の appswin（7）
-};
+#include "layers.h"
 
 // QMK の基本キーコードに無い consumer の usage を送るキー（Cornix の appswin 用）
 enum custom_keycodes {
@@ -40,6 +36,16 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         KC_LCTL, KC_A,    KC_S,    KC_D,    KC_F,    KC_G,          KC_H,    KC_J,    KC_K,    KC_L,    KC_SCLN, KC_MINS, KC_ENT,
         KC_LSFT, KC_Z,    KC_X,    KC_C,    KC_V,    KC_B,          KC_N,    KC_M,    KC_COMM, KC_DOT,  KC_SLSH, KC_LSFT, KC_RGUI,
                  KC_LALT, LT(NUM, KC_ESC), MO(SYM), KC_SPC,         KC_ENT,  KC_BSPC, MO(NAVI), KC_RALT
+    ),
+
+    // 大西配列。英字の3段だけを差し替える（P の右は Cornix と同じく /）。TO で切り替えるので、
+    // 記号・Navi などの層はこの上にそのまま重なる
+    [ONISHI] = LAYOUT(
+        _______, _______, _______, _______, _______, _______,       _______, _______, _______, _______, _______, _______, _______, _______, _______,
+        _______, KC_Q,    KC_L,    KC_U,    KC_COMM, KC_DOT,        KC_F,    KC_W,    KC_R,    KC_Y,    KC_P,    KC_SLSH, _______, _______,
+        _______, KC_E,    KC_I,    KC_A,    KC_O,    KC_MINS,       KC_K,    KC_T,    KC_N,    KC_S,    KC_H,    _______, _______,
+        _______, KC_Z,    KC_X,    KC_C,    KC_V,    KC_SCLN,       KC_G,    KC_D,    KC_M,    KC_J,    KC_B,    _______, _______,
+                 _______, _______, _______, _______,                _______, _______, _______, _______
     ),
 
     // 右手はテンキー。左手は数式と TeX の記号（右手で数字を打つ間、左の親指を動かさずに打つ）
@@ -77,6 +83,15 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
                  KC_CAPS, _______, _______, _______,                _______, _______, _______, XXXXXXX
     ),
 
+    // num＋記号の親指（下の CB_ADJUST）で入る。Y で QWERTY、U で大西（Cornix の &to 0・&to 1）
+    [ADJUST] = LAYOUT(
+        _______, _______, _______, _______, _______, _______,       _______, _______, _______, _______, _______, _______, _______, _______, _______,
+        XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,       TO(BASE), TO(ONISHI), XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, _______, _______,
+        XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,       XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, _______,
+        XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,       XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
+                 XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,                XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX
+    ),
+
     // 左上の Esc の位置（Cornix には無いキー）に QK_BOOT。リセットスイッチを押さずに書き込める
     [APPS] = LAYOUT(
         QK_BOOT, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,       XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,
@@ -85,36 +100,23 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         XXXXXXX, XXXXXXX, XXXXXXX, KC_CALC, XXXXXXX, XXXXXXX,       XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, _______,
                  XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,                XXXXXXX, XXXXXXX, _______, XXXXXXX
     ),
+
+    // コンボに使う位置だけに、BASE と同じキーコードを置く（config.h の COMBO_ONLY_FROM_LAYER）。
+    // BASE を直接引かないのは、Enter と BS が BASE に2つずつあり（親指と右端の列）、右端の列まで
+    // コンボのキーになってしまうから。空きは _______ にする（KC_NO は COMBO_END と同じ値で、
+    // どのコンボにも当たってしまう）
+    [COMBO_REF] = LAYOUT(
+        _______, _______, _______, _______, _______, _______,       _______, _______, _______, _______, _______, _______, _______, _______, _______,
+        _______, _______, KC_W,    _______, KC_R,    _______,       _______, _______, _______, _______, _______, _______, _______, _______,
+        _______, _______, KC_S,    _______, KC_F,    _______,       _______, KC_J,    _______, KC_L,    _______, _______, _______,
+        _______, _______, KC_X,    _______, KC_V,    _______,       _______, KC_M,    _______, KC_DOT,  _______, _______, _______,
+                 _______, LT(NUM, KC_ESC), MO(SYM), KC_SPC,         KC_ENT,  KC_BSPC, MO(NAVI), _______
+    ),
 };
 // clang-format on
 
-// Cornix の combos（どれも base のレイヤーだけで効く）
-const uint16_t PROGMEM combo_esc[]  = {KC_W, KC_R, COMBO_END};
-const uint16_t PROGMEM combo_lng2[] = {KC_S, KC_F, COMBO_END};
-const uint16_t PROGMEM combo_lng1[] = {KC_J, KC_L, COMBO_END};
-// 修飾キー（Cornix の gui・ctrl・alt の left・right）。親指＋S・親指＋L
-const uint16_t PROGMEM combo_lgui[] = {LT(NUM, KC_ESC), KC_S, COMBO_END};
-const uint16_t PROGMEM combo_lctl[] = {MO(SYM), KC_S, COMBO_END};
-const uint16_t PROGMEM combo_lalt[] = {KC_SPC, KC_S, COMBO_END};
-const uint16_t PROGMEM combo_rgui[] = {MO(NAVI), KC_L, COMBO_END};
-const uint16_t PROGMEM combo_rctl[] = {KC_BSPC, KC_L, COMBO_END};
-const uint16_t PROGMEM combo_ralt[] = {KC_ENT, KC_L, COMBO_END};
-
-combo_t key_combos[] = {
-    COMBO(combo_esc, KC_ESC),   // W+R → ESC
-    COMBO(combo_lng2, KC_LNG2), // S+F → 英数
-    COMBO(combo_lng1, KC_LNG1), // J+L → かな
-    COMBO(combo_lgui, KC_LGUI), // num＋S
-    COMBO(combo_lctl, KC_LCTL), // 記号＋S
-    COMBO(combo_lalt, KC_LALT), // Space＋S
-    COMBO(combo_rgui, KC_RGUI), // Navi＋L
-    COMBO(combo_rctl, KC_LCTL), // BS＋L（Cornix も LCTRL）
-    COMBO(combo_ralt, KC_RALT), // Enter＋L
-};
-
-bool combo_should_trigger(uint16_t combo_index, combo_t *combo, uint16_t keycode, keyrecord_t *record) {
-    return get_highest_layer(layer_state) == BASE;
-}
+// コンボ（Cornix の combos）は combos.inc に分けてある。ホスト上の試験と同じものを使うため
+#include "combos.inc"
 
 // Cornix の mod-morph。ZMK の定義が MOD_LSFT だけなので、左 Shift だけに反応させる。
 // 括弧は Cornix と同じく記号のレイヤーだけ（num と base の [ は普通の Shift のまま）
