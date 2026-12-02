@@ -18,3 +18,15 @@ jobs:
     uses: qmk/.github/.github/workflows/qmk_userspace_publish.yml@main
     if: always() && !cancelled()
     needs: build
+
+  # コンボと配列の切り替えを、QMK のホスト上の試験で確かめる（tests/run.sh）。build とは独立に走る
+  test:
+    name: 'コンボの試験'
+    runs-on: ubuntu-latest
+    container: ghcr.io/qmk/qmk_cli
+    steps:
+      - uses: actions/checkout@v5
+      - name: qmk_firmware を取る
+        run: git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/qmk/qmk_firmware.git "$RUNNER_TEMP/qmk_firmware"
+      - name: 試験
+        run: QMK_HOME="$RUNNER_TEMP/qmk_firmware" tests/run.sh

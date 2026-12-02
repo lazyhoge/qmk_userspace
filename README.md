@@ -13,6 +13,17 @@ Cornix と同じく、num＋記号（左の親指の2つ）を押したまま **
 大西のあいだは、英数・かなのコンボが1段下（X+V・D+J の位置）に移り、ESC と修飾キーのコンボは直前の打鍵から
 150ms 空いたときだけ効く（Cornix の `require-prior-idle-ms`）。
 
+## 試験
+
+コンボと配列の切り替えは、実機なしで確かめられる（QMK のホスト上の試験。push のたびに Actions でも走る）。
+
+```sh
+nix develop -c tests/run.sh
+```
+
+試験は `tests/lazyhoge_7skb/`。コンボの定義（`combos.inc`）・層の番号（`layers.h`）・`config.h` はキーマップのものを
+そのまま使う。キーの表（`keymap.c` の `LAYOUT`）は試験の対象外で、試験に要る位置だけを試験の側に書き写している。
+
 ## ビルド
 
 ```sh
